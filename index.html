@@ -1584,6 +1584,7 @@ function frameInit(){
 /* ===== montagem e interação ===== */
 let tick=0,base,scr;
 const mobileRoomMedia=matchMedia("(orientation:landscape) and (max-height:600px) and (pointer:coarse) and (hover:none)");
+const mobilePortraitMedia=matchMedia("(orientation:portrait) and (max-width:600px) and (any-pointer:coarse)");
 /* A plaquinha está dentro da moldura: a arte pode ocupar toda a tela. */
 function mobileRoomLayout(w,h){
   const gap=5;
@@ -1595,18 +1596,20 @@ function buildDesk(){
   const requestFit=()=>{if(!fitRequest)fitRequest=requestAnimationFrame(()=>{fitRequest=0;fit(true)})};
   function onResize(){
     const mobile=mobileRoomMedia.matches;
-    if(mobile||mobile!==wasMobile||Math.abs(innerWidth-lw)>2||Math.abs(innerHeight-lh)>80){
+    if(mobile||mobilePortraitMedia.matches||mobile!==wasMobile||Math.abs(innerWidth-lw)>2||Math.abs(innerHeight-lh)>80){
       lw=innerWidth;lh=innerHeight;wasMobile=mobile;requestFit();
     }
   }
   addEventListener("resize",onResize);
   if(mobileRoomMedia.addEventListener)mobileRoomMedia.addEventListener("change",onResize);
   else mobileRoomMedia.addListener(onResize);
+  if(mobilePortraitMedia.addEventListener)mobilePortraitMedia.addEventListener("change",onResize);
+  else mobilePortraitMedia.addListener(onResize);
   if(window.visualViewport)window.visualViewport.addEventListener("resize",()=>{
-    if(mobileRoomMedia.matches&&Math.abs(window.visualViewport.scale-1)<.01)requestFit();
+    if((mobileRoomMedia.matches||mobilePortraitMedia.matches)&&Math.abs(window.visualViewport.scale-1)<.01)requestFit();
   });
   if(typeof ResizeObserver!=="undefined"){
-    const roomObserver=new ResizeObserver(()=>{if(mobileRoomMedia.matches)requestFit()});
+    const roomObserver=new ResizeObserver(()=>{if(mobileRoomMedia.matches||mobilePortraitMedia.matches)requestFit()});
     roomObserver.observe($("#wrap"),{box:"border-box"});
   }
   setInterval(()=>{tick++;frame()},200);
@@ -1620,7 +1623,7 @@ function fit(center){
     const wrap=$("#wrap");
     k=mobileRoomLayout(wrap.clientWidth||innerWidth,wrap.clientHeight||innerHeight);
   }else{
-    const tall=innerWidth<innerHeight*.85,availH=innerHeight-90;
+    const tall=innerWidth<innerHeight*.85,availH=Math.max(1,(mobilePortraitMedia.matches?($("#wrap").clientHeight||innerHeight):innerHeight)-90);
     k=Math.min((innerWidth-20)/FW,availH/FH);
     if(tall)k=Math.min(availH/FH,Math.max(2,(innerWidth-16)/300));
   }
@@ -3642,6 +3645,47 @@ syncRotateNotice();
 #mold > .hud #coins{min-width:0;font-variant-numeric:tabular-nums}
 @media (orientation:landscape) and (max-height:600px) and (pointer:coarse) and (hover:none){
   #wrap{padding:0}
+}
+</style>
+<style>
+/* Quarto em retrato: somente o cenário se desloca na horizontal.
+   Os painéis e jogos continuam com sua própria rolagem. */
+#hint{
+  position:relative;
+  z-index:2;
+  flex:none;
+  text-shadow:1px 0 #fffaf0,-1px 0 #fffaf0,0 1px #fffaf0,0 -1px #fffaf0;
+}
+@media (orientation:portrait) and (max-width:600px) and (any-pointer:coarse){
+  html,body{
+    width:100%;
+    height:100%;
+    min-height:0;
+    overflow:hidden;
+    overscroll-behavior-y:none;
+  }
+  #wrap{
+    width:100%;
+    height:100vh;
+    height:100dvh;
+    min-height:0;
+    overflow:hidden;
+    padding:12px 0;
+    justify-content:center;
+  }
+  #scroller{
+    position:relative;
+    flex:0 1 auto;
+    min-height:0;
+    max-width:100%;
+    align-items:center;
+    overflow-x:auto;
+    overflow-y:hidden;
+    touch-action:pan-x pinch-zoom;
+    overscroll-behavior-x:contain;
+    overscroll-behavior-y:none;
+  }
+  #hint{margin:0;line-height:1.45}
 }
 </style>
 </body>
