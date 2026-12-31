@@ -1238,6 +1238,9 @@ const pick=(k,act,{w=96,sel=false,count=have(k),miss=false}={})=>`<button class=
 
 /* ---------- navegação ---------- */
 let view=null,ui={},openingScroll=0;
+const landscapeUIMedia=matchMedia("(orientation:landscape) and (max-height:600px) and (pointer:coarse) and (hover:none)");
+const landscapeUI=()=>landscapeUIMedia.matches;
+function collectionScroll(body){return (landscapeUI()&&body?.querySelector(".chest-results"))||body}
 /* A plaquinha fica sobre a renda, fora da região que rola. */
 function framedContent(body,html){
   const sheet=body.parentElement;
@@ -1261,6 +1264,12 @@ function framedContent(body,html){
   }else{
     sheet.removeAttribute("aria-labelledby");
   }
+  if(sheet.dataset.v==="chest"&&body.querySelector(".chest-results")){
+    const controls=document.createElement("div");controls.className="landscape-collection-controls";
+    const results=body.querySelector(".chest-results");
+    for(const node of [...body.children])if(node!==results)controls.appendChild(node);
+    body.insertBefore(controls,results);
+  }
   if(body.id==="body"&&sheet.dataset.v==="games"){
     const row=body.querySelector(".mem-row"),button=row?.querySelector("button[data-a='mem']");
     if(button){button.classList.add("memory-frame-action");sheet.appendChild(button);row.remove();}
@@ -1268,7 +1277,7 @@ function framedContent(body,html){
 }
 function sheetScroll(){
   const body=$("#body");
-  return body.parentElement.classList.contains("title-on-frame")?body:body.parentElement;
+  return body.parentElement.classList.contains("title-on-frame")?collectionScroll(body):body.parentElement;
 }
 function open(v,o={}){
   if(scrapAnimationActive)closeScrapAnimation(false);
@@ -2005,7 +2014,7 @@ function chestResultsUpdate(reset=true){
  $("#chest-result-summary").textContent=`${data.items.length} ${data.items.length===1?"carta":"cartas"}`;
  $("#chest-filter-count").textContent=n?`(${n})`:"";
  $("#chest-results").innerHTML=chestResultHTML(data);
- sh.scrollTop=scroll;
+ sh.scrollTop=reset&&landscapeUI()?0:scroll;
 }
 
 /* Trocas locais: os perfis de demonstração não são jogadores conectados. */
@@ -2178,11 +2187,11 @@ function binderPickerCount(){return Number(binderPicker?.rarity!=="all")+Number(
 function binderPickerResultsUpdate(reset=true){
  if(!binderPicker)return;
  if(reset)binderPicker.limit=CHEST_PAGE_SIZE;
- const items=binderAvailable(),n=binderPickerCount(),scroll=$("#binder-picker-body").scrollTop;
+ const items=binderAvailable(),n=binderPickerCount(),scroll=collectionScroll($("#binder-picker-body")).scrollTop;
  $("#binder-picker-summary").textContent=`${items.length} ${items.length===1?"versão disponível":"versões disponíveis"}`;
  $("#binder-picker-count").textContent=n?`(${n})`:"";
  $("#binder-picker-results").innerHTML=binderPickerResultHTML(items);
- $("#binder-picker-body").scrollTop=scroll;
+ collectionScroll($("#binder-picker-body")).scrollTop=reset&&landscapeUI()?0:scroll;
 }
 function openBinderPicker(at){
  const slot=binderSlot(at);if(view!=="binder"||!slot||slot.page.slots[slot.j])return;
@@ -2193,7 +2202,7 @@ function openBinderPicker(at){
  <div class="chest-filter-panel" id="binder-picker-filters" hidden><div class="chest-filter-fields"><label class="chest-field">raridade<select id="binder-pick-rarity">${chestOptions(CHEST_RARITIES,"all")}</select></label><label class="chest-field">comeback<select id="binder-pick-comeback">${chestOptions(CHEST_COMEBACKS,"all")}</select></label></div><div class="chest-filter-footer"><button data-a="binderPickerClear">limpar filtros</button></div></div>
  <div class="chest-result-summary" id="binder-picker-summary" aria-live="polite">${items.length} ${items.length===1?"versão disponível":"versões disponíveis"}</div><div id="binder-picker-results" class="chest-results">${binderPickerResultHTML(items)}</div>`);
  $("#ov").inert=true;$("#binder-picker").hidden=false;
- $("#binder-picker-body").scrollTop=0;$("#binder-picker-close").focus({preventScroll:true});
+ collectionScroll($("#binder-picker-body")).scrollTop=0;$("#binder-picker-close").focus({preventScroll:true});
 }
 function closeBinderPicker(refresh=true){
  if(!binderPicker)return;
@@ -2705,20 +2714,22 @@ function petals(host,n){
 function drawPuzzle(){
   const p=S.puzzle,board=$("#board");if(!p||!board)return;
   const A=PUZZLE_ART[puzzleArt(p)],[cols,rows]=GRIDS[p.n],total=cols*rows,scene=$("#pzscene"),R=seeded(p.seed+7);
-  const SW=scene.clientWidth-16,ar=A.w/A.h;
+  const SW=Math.max(1,scene.clientWidth-16),ar=A.w/A.h;
   /* peças soltas ficam menores na bandeja e crescem na mão; o quadro encolhe até tudo caber na tela */
-  const sm=.68,room=innerHeight-255;
-  let W=Math.round(Math.min(SW,560)),H,cw,ch,pad,pw,ph,per,lines,line,top,TH;
+  const sm=.68,side=landscapeUI(),room=side?Math.max(130,innerHeight-110):innerHeight-255;
+  let W=Math.round(Math.min(SW,side?Math.min(SW*.55,(room-18)*ar):560)),H,cw,ch,pad,pw,ph,per,lines,line,top,TH,tx=0,tw=SW,boardH;
   for(;;W-=10){
     H=Math.round(W/ar);cw=W/cols;ch=H/rows;pad=Math.ceil(Math.min(cw,ch)*.27);pw=cw+pad*2;ph=ch+pad*2;
-    per=Math.max(3,Math.floor(SW/((cw+pad*1.5)*sm)));lines=Math.ceil(total/per);line=(ch+pad*1.5)*sm;top=H+pad+12;TH=lines*line+8;
-    if(top+TH<=room||W<=Math.min(SW,330))break;
+    tx=side?W+pad*2+18:0;tw=SW-tx;
+    per=Math.max(side?2:3,Math.floor(tw/((cw+pad*1.5)*sm)));lines=Math.ceil(total/per);line=(ch+pad*1.5)*sm;top=side?12:H+pad+12;TH=lines*line+8;
+    boardH=side?Math.max(H+pad+12,top+TH):top+TH;
+    if(boardH<=room||W<=Math.min(SW,side?190:330))break;
   }
-  board.innerHTML="";board.style.width=SW+"px";board.style.height=top+TH+"px";
-  const bx=(SW-W)/2,by=pad*.3;
+  board.innerHTML="";board.style.width=SW+"px";board.style.height=boardH+"px";
+  const bx=side?pad+5:(SW-W)/2,by=side?Math.max(pad*.3,(boardH-H)/2):pad*.3;
   const frame=document.createElement("div");frame.className="pz-frame";frame.dataset.a="peek";frame.tabIndex=0;frame.setAttribute("role","button");frame.setAttribute("aria-label","Espiar a imagem do quebra-cabeça");frame.title="Espiar imagem";frame.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();frame.click()}});frame.style.cssText=`left:${bx}px;top:${by}px;width:${W}px;height:${H}px`;
   frame.innerHTML=`<img class="pz-ghost" alt="" src="${A.src}">`;board.appendChild(frame);
-  const tray=document.createElement("div");tray.className="pz-tray";tray.style.cssText=`left:0;top:${top-6}px;width:${SW}px;height:${TH}px`;board.appendChild(tray);
+  const tray=document.createElement("div");tray.className="pz-tray";tray.style.cssText=`left:${tx}px;top:${top-6}px;width:${tw}px;height:${TH}px`;board.appendChild(tray);
   const HZ=[],VT=[];for(let i=0;i<rows;i++){HZ[i]=[];VT[i]=[];for(let j=0;j<cols;j++){HZ[i][j]=R()<.5?1:-1;VT[i][j]=R()<.5?1:-1}}
   const f=v=>v.toFixed(1),depth=Math.min(cw,ch)*.21;
   /* um lado da peça: reto na borda, ou com o encaixe arredondado (d = para que lado ele aponta) */
@@ -2738,8 +2749,8 @@ function drawPuzzle(){
     const home=[bx+c*cw-pad,by+r*ch-pad];
     const set=(x,y)=>{el.style.left=x+"px";el.style.top=y+"px"};
     if(p.placed.includes(id)){set(...home);el.classList.add("done");board.appendChild(el);return}
-    const i=pos++,ln=i/per|0,free=total-p.placed.length,inLine=Math.min(per,free-ln*per),step=SW/per;
-    const x=(SW-inLine*step)/2+(i%per)*step+(step-pw)/2,y=top+ln*line+line/2-ph/2+(R()-.5)*pad*.2;
+    const i=pos++,ln=i/per|0,free=total-p.placed.length,inLine=Math.min(per,free-ln*per),step=tw/per;
+    const x=tx+(tw-inLine*step)/2+(i%per)*step+(step-pw)/2,y=top+ln*line+line/2-ph/2+(R()-.5)*pad*.2;
     const rot=(R()-.5)*14;el.style.setProperty("--rot",rot.toFixed(1)+"deg");el.style.setProperty("--sm",sm);
     board.appendChild(el);
     if(fresh&&!calma()){
@@ -2755,7 +2766,7 @@ function drawPuzzle(){
       const ox=e.clientX-parseFloat(el.style.left),oy=e.clientY-parseFloat(el.style.top);let px=e.clientX;
       const near=()=>Math.hypot(parseFloat(el.style.left)-home[0],parseFloat(el.style.top)-home[1])<Math.min(cw,ch)*.34;
       hit.onpointermove=m=>{
-        set(Math.max(-pad,Math.min(SW-pw+pad,m.clientX-ox)),Math.max(-pad,Math.min(top+TH-ph+pad,m.clientY-oy)));
+        set(Math.max(-pad,Math.min(SW-pw+pad,m.clientX-ox)),Math.max(-pad,Math.min(boardH-ph+pad,m.clientY-oy)));
         el.style.setProperty("--tilt",Math.max(-9,Math.min(9,(m.clientX-px)*.9))+"deg");px=m.clientX;
         el.classList.toggle("near",near())};
       hit.onpointerup=hit.onpointercancel=()=>{
@@ -3686,6 +3697,180 @@ syncRotateNotice();
     overscroll-behavior-y:none;
   }
   #hint{margin:0;line-height:1.45}
+}
+</style>
+<script>
+(() => {
+  let resizeTimer,wasLandscape=landscapeUI(),lastW=innerWidth,lastH=innerHeight;
+  function updateLandscapeInterface() {
+    const active=landscapeUI(),changed=active!==wasLandscape;
+    const resized=innerWidth!==lastW||innerHeight!==lastH;
+    if((active||wasLandscape)&&(changed||resized)){
+      clearTimeout(resizeTimer);
+      resizeTimer=setTimeout(()=>{
+        if(view==="puzzle")drawPuzzle();
+        if(changed&&view==="binder"&&!binderPicker)render();
+      },120);
+    }
+    wasLandscape=active;lastW=innerWidth;lastH=innerHeight;
+  }
+  addEventListener("resize",updateLandscapeInterface);
+  if(landscapeUIMedia.addEventListener)landscapeUIMedia.addEventListener("change",updateLandscapeInterface);
+  else landscapeUIMedia.addListener(updateLandscapeInterface);
+})();
+</script>
+<style id="wishful-landscape-ui">/* Interface horizontal recuperada do laboratório. */
+.landscape-collection-controls{display:contents}
+.landscape-collection-controls > p:first-child{margin-top:0}
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse) and (hover:none){
+ html #ov{padding:28px 8px 10px}
+ html #ov > .sheet.title-on-frame,
+ html #binder-picker-dialog.title-on-frame{
+   --frame-pad-x:12px;--frame-pad-bottom:8px;
+   width:min(960px,100%);max-height:calc(100dvh - 38px);
+   border-width:10px;padding:24px var(--frame-pad-x) var(--frame-pad-bottom);
+ }
+ html #ov > .sheet.title-on-frame > .frame-title,
+ html #ov > .sheet.title-on-frame > .shop-title-line,
+ html #binder-picker-dialog.title-on-frame > .frame-title{top:-4px;left:12px}
+ html .sheet.title-on-frame .frame-title,
+ html .shop-index-title{
+   border-width:12px 12px 8px;font-size:20px;padding:0 6px 1px;line-height:1.08;
+ }
+ html .sheet.title-on-frame .frame-title::before,
+ html .shop-index-title::before{top:-12px;width:22px;height:15px}
+ html #ov > .sheet.title-on-frame > #close,
+ html #binder-picker-dialog.title-on-frame > #binder-picker-close{
+   top:-4px;right:5px;width:34px;min-height:34px;
+ }
+ html #ov > .sheet.title-on-frame > #body,
+ html #binder-picker-dialog.title-on-frame > #binder-picker-body{
+   min-height:0;padding-top:2px;scrollbar-width:thin;
+ }
+ /* Baú e seletor: pesquisa e filtros fixos à esquerda, apenas a coleção rola. */
+ html #ov > .sheet[data-v="chest"].title-on-frame,
+ html #binder-picker-dialog.title-on-frame{
+   height:min(470px,calc(100dvh - 38px));
+   --compact-card:clamp(90px,calc((100dvh - 110px)/1.5),130px);
+ }
+ html #binder-picker{padding:28px 8px 10px}
+ html #ov > .sheet[data-v="chest"].title-on-frame > #body,
+ html #binder-picker-dialog.title-on-frame > #binder-picker-body{
+   flex:1 1 auto;display:grid;grid-template-columns:clamp(145px,23%,195px) minmax(0,1fr);
+   gap:12px;align-items:stretch;overflow:hidden;padding:2px 8px 8px 12px;
+ }
+ html .landscape-collection-controls{
+   display:flex;flex-direction:column;gap:7px;min-height:0;min-width:0;overflow:auto;
+   padding:4px 9px 4px 0;border-right:1px solid #f0d3df;
+ }
+ html .landscape-collection-controls > p{margin:0;font-size:15px;line-height:1.3}
+ html .landscape-collection-controls .chest-toolbar{display:flex;flex-direction:column;gap:6px;align-items:stretch;margin:0}
+ html .landscape-collection-controls .chest-search{height:36px;padding-left:29px}
+ html .landscape-collection-controls .chest-toggle{width:100%;min-height:34px}
+ html .landscape-collection-controls .chest-filter-panel{padding:6px;margin:0}
+ html .landscape-collection-controls .chest-filter-fields{
+   grid-template-columns:minmax(0,1fr)!important;gap:6px;
+ }
+ html .landscape-collection-controls .chest-field{gap:2px}
+ html .landscape-collection-controls .chest-field select{min-height:32px}
+ html .landscape-collection-controls .chest-result-summary{margin:0;color:#a06a82}
+ html .sheet[data-v="chest"] .chest-results{
+   height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:5px 6px 10px 2px;
+ }
+ html .sheet[data-v="chest"] .chest-results .cat{
+   grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--compact-card)),1fr));gap:13px 9px;margin:2px 0 10px;
+ }
+ html .sheet[data-v="chest"] .chest-results .pick{max-width:var(--compact-card);width:100%}
+ /* Detalhe: foto completa calculada pela altura, botões sempre ao lado. */
+ html #ov > .sheet[data-v="view"].title-on-frame{
+   width:min(700px,100%);max-width:700px;
+ }
+ html .sheet[data-v="view"] .view-grid{
+   --detail-card:clamp(90px,calc((100dvh - 101px)/1.5),230px);
+   grid-template-columns:var(--detail-card) minmax(0,1fr);grid-template-rows:auto auto;grid-template-areas:"card info" "card foot";
+   gap:6px clamp(12px,3vw,25px);align-items:center;max-width:610px;margin:0 auto;
+   padding:4px 4px 7px;
+ }
+ html .sheet[data-v="view"] .view-card{width:100%;min-width:0}
+ html .sheet[data-v="view"] .view-card > .card{width:100%!important}
+ html .sheet[data-v="view"] .view-info{max-width:none;gap:7px}
+ html .sheet[data-v="view"] .view-foot{align-self:start;justify-content:flex-start;gap:7px}
+ html .sheet[data-v="view"] .view-info > .row{gap:6px}
+ html .sheet[data-v="view"] .view-info > .row > button{min-height:34px;padding:5px 6px}
+ html .sheet[data-v="view"] .view-foot > button{min-height:34px;padding:5px 10px}
+ html #binder-picker-dialog.title-on-frame{width:min(960px,100%)}
+ html #binder-picker-dialog .chest-results .cat{grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--compact-card)),1fr))}
+ html .landscape-collection-controls .chest-search-wrap{width:100%;min-width:0}
+ html .sheet[data-v="view"] .levels{gap:5px;margin-top:3px}
+ html .sheet[data-v="view"] .levels button:not(.pick){min-height:33px;padding:4px 2px}
+ html .sheet[data-v="view"] .view-actions{gap:6px}
+ html .sheet[data-v="view"] .view-actions > button:not(.pick):not(.flip):not(.empty):not([data-a="flipm"]){min-height:36px}
+ @media(min-width:690px){
+   html .sheet[data-v="view"] .view-actions.with-fuse{grid-template-columns:40px minmax(0,1fr) minmax(0,1.1fr)}
+   html .sheet[data-v="view"] .view-actions.with-fuse > [data-a="scrap"]{grid-column:auto}
+ }
+ /* Loja: as duas seções ficam lado a lado, sem comprimir os pacotes. */
+ html .sheet[data-v="shop"] #body{
+   display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 2fr);
+   grid-template-rows:auto 1fr;column-gap:14px;align-items:start;
+ }
+ html .sheet[data-v="shop"] #body > h3:nth-child(1){grid-area:1/1}
+ html .sheet[data-v="shop"] #body > .grid:nth-child(2){grid-area:2/1}
+ html .sheet[data-v="shop"] #body > h3:nth-child(3){grid-area:1/2;margin-top:0!important}
+ html .sheet[data-v="shop"] #body > .grid:nth-child(4){grid-area:2/2}
+ html .sheet[data-v="shop"] #body > .grid{
+   grid-template-columns:repeat(auto-fill,minmax(min(100%,97px),1fr));gap:8px;margin:5px 0 4px;
+ }
+ html .sheet[data-v="shop"] .shop-tile{padding:7px 5px;gap:5px}
+ html .sheet[data-v="shop"] .sacola{width:70px;height:105px}
+ html .sheet[data-v="shop"] .etiqueta{font-size:12px}
+ html .sheet[data-v="shop"] .shop-actions{gap:4px}
+ html .sheet[data-v="shop"] .shop-actions button{font-size:13px;padding:4px 2px;min-height:31px}
+ html .sheet[data-v="shop"] .shop-stock{height:23px;min-width:23px;right:-6px;top:-4px}
+ html .sheet[data-v="shop"] .shop-tile .qtd{min-height:31px;padding:2px}
+ /* Binder: folhas podem rolar sem perder os comandos de navegação. */
+ html .sheet[data-v="binder"] #body{display:flex;flex-direction:column;min-height:0}
+ html .sheet[data-v="binder"] #body > p{margin-bottom:4px}
+ html .sheet[data-v="binder"] .book{width:100%;max-width:470px;flex:none;margin:5px auto 2px;padding:8px 8px 10px}
+ html .sheet[data-v="binder"] .leaf{padding:6px}
+ html .sheet[data-v="binder"] .leaf.vazia{min-height:120px}
+ html .sheet[data-v="binder"] .sleeves{gap:4px;margin-top:5px}
+ html .sheet[data-v="binder"] .sleeve{padding:2px}
+ html .sheet[data-v="binder"] .pager{position:sticky;bottom:0;z-index:5;background:#fffafb;box-shadow:0 -4px 9px #fffafb;padding:5px 2px;min-height:40px;flex:none;margin:3px 0 0}
+ /* Jogos e diárias: compactar apenas a decoração, não a área de toque. */
+ html #ov > .sheet[data-v="games"].title-on-frame{--frame-pad-bottom:22px;padding-bottom:22px;max-height:calc(100dvh - 55px)}
+ html .sheet[data-v="games"] .puzzle-games{gap:8px;margin-top:5px}
+ html .sheet[data-v="games"] .puzzle-game{padding:6px;gap:4px}
+ html .sheet[data-v="games"] .pz-box{width:min(105px,75%);border-width:6px;margin-top:3px}
+ html .sheet[data-v="games"] .pz-bow{width:27px;height:19px;top:-12px;margin-left:-13px}
+ html #ov > .sheet[data-v="games"].title-on-frame > .memory-frame-action{border-width:12px 12px 8px;font-size:19px;bottom:-4px}
+ html #ov > .sheet[data-v="games"].title-on-frame > .memory-frame-action:before{top:-12px;width:22px;height:15px}
+ html .sheet[data-v="missions"] .posts{gap:9px;margin:5px 0}
+ html .sheet[data-v="missions"] .postit{min-height:116px;padding:9px 7px;gap:5px;flex:1 1 125px;max-width:190px}
+ html .sheet[data-v="memory"] .mem{grid-template-columns:repeat(6,minmax(0,min(70px,calc((100dvh - 122px)/3))));gap:7px;margin-top:5px}
+ /* Jogo de regar: barra de pontos de um lado, campo ocupa a altura restante. */
+ html #ov > .sheet[data-v="garden"]{
+   width:min(960px,100%);max-width:960px;height:calc(100dvh - 38px);max-height:calc(100dvh - 38px);
+   border-width:10px;padding:6px;overflow:hidden;
+ }
+ html #ov > .sheet[data-v="garden"] > #body{display:flex;flex-direction:column;height:100%;min-height:0}
+ html .sheet[data-v="garden"] .garden-hud{flex:none;margin:0 0 6px}
+ html .sheet[data-v="garden"] .garden-stat{min-height:32px;padding:3px 8px}
+ html .sheet[data-v="garden"] .garden-field{flex:1;min-height:0;aspect-ratio:auto;background-size:100% auto;background-position:center 65%}
+ html .sheet[data-v="garden"] .garden-can{width:min(10%,52px)}
+ html .sheet[data-v="garden"] .garden-nature{width:min(5.5%,25px)}
+ html .sheet[data-v="garden"] .garden-plants img{width:min(5%,30px)}
+ html #ov > .sheet[data-v="puzzle"]{
+   width:min(960px,100%);max-width:960px;max-height:calc(100dvh - 38px);border-width:10px;padding:6px 9px;
+ }
+ html .sheet[data-v="puzzle"] .pz-head{margin:0 0 4px}
+ html .sheet[data-v="puzzle"] .pz-bar{height:4px;margin-bottom:5px}
+ html .sheet[data-v="puzzle"] .pz-scene{padding:8px}
+ html .shop-index-overlay{padding:28px 8px 10px}
+ html .shop-index-dialog{max-height:calc(100dvh - 38px);border-width:10px;padding-top:24px}
+ html .sheet.opening-dialog[data-v="opened"]{border-width:10px;padding:7px}
+ html .opening-shell{width:min(820px,100%);gap:7px}
+ html .opening-stage .flips{grid-template-columns:repeat(6,minmax(0,min(118px,calc((100dvh - 90px)/1.5))));justify-content:center;gap:8px}
 }
 </style>
 </body>
