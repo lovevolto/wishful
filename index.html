@@ -1015,6 +1015,34 @@ body{font-size:var(--tamanho-fonte);line-height:1.52}
 @media(max-width:340px){.sheet[data-v="games"] .puzzle-games{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
+<style>
+/* Quarto no celular horizontal: usa toda a altura realmente visível. */
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse) and (hover:none){
+  html,body{width:100%;height:100%;min-height:0;overflow:hidden}
+  #wrap{
+    width:100%;height:100vh;height:100dvh;min-height:0;
+    padding:var(--mobile-room-header,0px) 0 0;gap:0;
+    justify-content:center;
+  }
+  #scroller{
+    display:grid;place-items:center;flex:1 1 0;width:100%;min-width:0;min-height:0;
+    padding:0;overflow:hidden;scrollbar-width:none;
+  }
+  #scroller::-webkit-scrollbar{display:none}
+  #mold{margin:0}
+  #hint{display:none!important}
+  .hud{
+    top:var(--mobile-hud-top,0px);left:var(--mobile-hud-inset,6px);
+    right:var(--mobile-hud-inset,6px);bottom:auto;gap:4px;align-items:center;
+  }
+  .hud h1,.hud .coins{
+    width:88px;height:38px;flex:none;padding:6px 5px 0;gap:4px;
+  }
+  .hud h1{font-size:16px}
+  .hud .coins{font-size:15px}
+  html .hud .coin{width:16px;height:16px}
+}
+</style>
 <script>
 "use strict";
 /* paisagens animadas dos quebra-cabeças */
@@ -1555,17 +1583,66 @@ function frameInit(){
 
 /* ===== montagem e interação ===== */
 let tick=0,base,scr;
-function buildDesk(){frameInit();fit(true);let lw=innerWidth,lh=innerHeight;addEventListener("resize",()=>{if(Math.abs(innerWidth-lw)>2||Math.abs(innerHeight-lh)>80){lw=innerWidth;lh=innerHeight;fit(true)}});setInterval(()=>{tick++;frame()},200);
+const mobileRoomMedia=matchMedia("(orientation:landscape) and (max-height:600px) and (pointer:coarse) and (hover:none)");
+/* Compara dois encaixes, sem cortar nem esticar a arte.
+   Em telas largas, as plaquinhas ficam nas laterais; caso contrário,
+   ocupam uma linha compacta acima do quarto. */
+function mobileRoomLayout(w,h){
+  const gap=5,plaqueW=88,plaqueH=38,headerH=plaqueH+2;
+  const sideK=Math.min((w-2*(plaqueW+2*gap))/FW,(h-2*gap)/FH);
+  const topK=Math.min((w-2*gap)/FW,(h-headerH-2*gap)/FH);
+  const side=sideK>=topK&&sideK>0;
+  const k=Math.max(.01,side?sideK:topK);
+  return {k,side,header:side?0:headerH,
+    hudInset:side?Math.max(gap,((w-FW*k)/2-plaqueW)/2):Math.max(gap,(w-FW*k)/2),
+    hudTop:side?Math.max(0,(h-plaqueH)/2):0};
+}
+function buildDesk(){
+  frameInit();fit(true);
+  let lw=innerWidth,lh=innerHeight,wasMobile=mobileRoomMedia.matches,fitRequest=0;
+  const requestFit=()=>{if(!fitRequest)fitRequest=requestAnimationFrame(()=>{fitRequest=0;fit(true)})};
+  function onResize(){
+    const mobile=mobileRoomMedia.matches;
+    if(mobile||mobile!==wasMobile||Math.abs(innerWidth-lw)>2||Math.abs(innerHeight-lh)>80){
+      lw=innerWidth;lh=innerHeight;wasMobile=mobile;requestFit();
+    }
+  }
+  addEventListener("resize",onResize);
+  if(mobileRoomMedia.addEventListener)mobileRoomMedia.addEventListener("change",onResize);
+  else mobileRoomMedia.addListener(onResize);
+  if(window.visualViewport)window.visualViewport.addEventListener("resize",()=>{
+    if(mobileRoomMedia.matches&&Math.abs(window.visualViewport.scale-1)<.01)requestFit();
+  });
+  if(typeof ResizeObserver!=="undefined"){
+    const roomObserver=new ResizeObserver(()=>{if(mobileRoomMedia.matches)requestFit()});
+    roomObserver.observe($("#wrap"),{box:"border-box"});
+  }
+  setInterval(()=>{tick++;frame()},200);
   /* sem mouse (celular): os objetos chamam atenção um de cada vez */
-  if(matchMedia("(hover: none)").matches){const ids=Object.keys(OBJ);let i=0;setInterval(()=>{if(!view)wave(ids[i++%ids.length],1300)},3500)}}
+  if(matchMedia("(hover: none)").matches){const ids=Object.keys(OBJ);let i=0;setInterval(()=>{if(!view)wave(ids[i++%ids.length],1300)},3500)}
+}
 function fit(center){
-  const tall=innerWidth<innerHeight*.85,availH=innerHeight-90;
-  let k=Math.min((innerWidth-20)/FW,availH/FH);
-  if(tall)k=Math.min(availH/FH,Math.max(2,(innerWidth-16)/300));
+  const mobile=mobileRoomMedia.matches,root=document.documentElement.style;
+  let k;
+  if(mobile){
+    const wrap=$("#wrap");
+    const {k:scale,header,hudInset,hudTop}=mobileRoomLayout(wrap.clientWidth||innerWidth,wrap.clientHeight||innerHeight);
+    k=scale;
+    root.setProperty("--mobile-room-header",header+"px");
+    root.setProperty("--mobile-hud-inset",hudInset+"px");
+    root.setProperty("--mobile-hud-top",hudTop+"px");
+  }else{
+    for(const prop of ["--mobile-room-header","--mobile-hud-inset","--mobile-hud-top"])root.removeProperty(prop);
+    const tall=innerWidth<innerHeight*.85,availH=innerHeight-90;
+    k=Math.min((innerWidth-20)/FW,availH/FH);
+    if(tall)k=Math.min(availH/FH,Math.max(2,(innerWidth-16)/300));
+  }
   const st=$("#stage");st.style.width=RW*k+"px";st.style.height=RH*k+"px";st.style.setProperty("--k",k);
   const m=$("#mold");m.style.width=FW*k+"px";m.style.height=FH*k+"px";st.style.position="absolute";st.style.left=FM*k+"px";st.style.top=FM*k+"px";
-  const sc=$("#scroller");$("#hint").hidden=!(FW*k>innerWidth);
-  paintScene();if(center)sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)*.75;
+  const sc=$("#scroller");$("#hint").hidden=mobile||!(FW*k>innerWidth);
+  paintScene();
+  if(mobile){sc.scrollLeft=0;sc.scrollTop=0}
+  else if(center)sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)*.75;
 }
 function paintScene(){
   if(!$("#stage"))return;
@@ -2934,7 +3011,7 @@ function semMutacoes(){
     S.offers=(S.offers||[]).map(o=>({...o,want:migrateKey(o.want),give:migrateKey(o.give)})).filter(o=>o.want&&o.give&&S.inv[o.want]&&S.friends[o.f]?.inv[o.give]);
   }
 }
-semMutacoes();S.diary=normalizeDiary(S.diary,S.inv,S.spSeen);S.levelHistory=normalizeLevelHistory(S.levelHistory,S.inv,S.diary);if(!S.v2){S.v2=true;S.day="";const starter=COMMON_CARDS.find(c=>c.member===0)||COMMON_CARDS[0];add(catalogKey(starter))}
+semMutacoes();S.diary=normalizeDiary(S.diary,S.inv,S.spSeen);S.levelHistory=normalizeLevelHistory(S.levelHistory,S.inv,S.diary);if(!S.v2){S.v2=true;S.day="";}
 buildDesk();newDay();
 /* Em produção, o saldo salvo ou restaurado é preservado; novos jogos começam em zero. */
 save();
