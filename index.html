@@ -39,6 +39,26 @@ button.on{background:var(--pink2);border-color:var(--pink)}
 .tabs,.mini-cards,.sheet{scrollbar-width:thin;scrollbar-color:#e5b5ca #fff5f8}
 </style>
 
+<style id="recovery-intro-style">
+/* Um único lembrete de recuperação, preso ao objeto do quarto. */
+#stage .hot[data-open="phone"] .recovery-intro-badge{
+ position:absolute;right:-14%;top:-24%;z-index:3;
+ width:clamp(21px,calc(var(--k,1)*13px),32px);
+ height:clamp(21px,calc(var(--k,1)*13px),32px);
+ display:grid;place-items:center;box-sizing:border-box;
+ background:#fff0f6;color:#ac4c72;border:2px solid #de91b2;border-radius:50%;
+ box-shadow:0 0 0 2px #fff8fb,0 2px 4px #9a537b40;
+ font:700 clamp(17px,calc(var(--k,1)*10px),24px)/1 'VT323',monospace;
+ text-align:center;pointer-events:none;
+ animation:wish-recovery-bob 2.8s ease-in-out infinite;
+}
+#stage .hot[data-open="phone"]:focus-visible .recovery-intro-badge{
+ outline:2px solid #bb9bdb;outline-offset:3px;
+}
+#stage .hot[data-open="phone"] .recovery-intro-badge[hidden]{display:none}
+@keyframes wish-recovery-bob{0%,100%{translate:0 0}50%{translate:0 -3px}}
+@media(prefers-reduced-motion:reduce){#stage .hot[data-open="phone"] .recovery-intro-badge{animation:none}}
+</style>
 </head>
 <body>
 <style>
@@ -451,11 +471,11 @@ body:before{opacity:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://ww
 /* Fusão — animação independente, com a identidade visual do quarto. */
 .fusion-overlay{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:12px;background:#79546878;backdrop-filter:blur(5px);overscroll-behavior:contain}
 .fusion-overlay[hidden]{display:none}
-.fusion-dialog{width:min(408px,100%);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;text-align:center;position:relative;padding:7px 12px 15px;border:16px solid transparent;border-image:var(--renda) 8 round;background:#fffafb;background-clip:padding-box;filter:drop-shadow(0 8px 20px #6d455c40);color:#a8436a;animation:fusion-window .23s ease-out both}
+.fusion-dialog{width:min(408px,100%);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:visible;text-align:center;position:relative;padding:7px 12px 15px;border:0;background:transparent;color:#a8436a;animation:fusion-window .23s ease-out both}
 .fusion-overlay.finished{cursor:var(--wish-pointer,pointer)}
 .fusion-dialog:focus{outline:none}
 .fusion-dialog:focus-visible{outline:2px solid #c4addc;outline-offset:2px}
-.fusion-stage{--fusion-w:clamp(76px,28vw,116px);--fusion-offset:clamp(46px,15vw,74px);position:relative;margin:0 auto;height:clamp(180px,55vw,248px);isolation:isolate;overflow:hidden;display:grid;place-items:center}
+.fusion-stage{--fusion-w:clamp(76px,28vw,116px);--fusion-offset:clamp(46px,15vw,74px);position:relative;margin:0 auto;height:clamp(180px,55vw,248px);isolation:isolate;overflow:visible;display:grid;place-items:center}
 .fusion-stage .card{--w:var(--fusion-w)!important}
 .fusion-copy,.fusion-upgrade{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
 .fusion-copy.left{animation:fusion-copy-left 1.23s cubic-bezier(.48,.02,.30,1) both}
@@ -775,10 +795,9 @@ body:before{opacity:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://ww
 /* dupes sempre por cima da carta, também quando ela se inclina */
 .count{z-index:20;pointer-events:none}
 .view-card{position:relative;grid-area:card;justify-self:center}
-.view-grid{display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"card info" "card foot";gap:14px 22px;align-items:start}
+.view-grid{display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"card info";gap:14px 22px;align-items:start}
 .view-info{grid-area:info;display:flex;flex-direction:column;gap:12px;min-width:0}
-.view-foot{grid-area:foot;align-self:end;display:flex;justify-content:center;align-items:center;gap:10px}
-@media(max-width:600px){.view-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"card" "info" "foot"}}
+@media(max-width:600px){.view-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"card" "info"}}
 .levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:320px}
 .sheet[data-v="view"] .levels button:not(.pick){padding:6px 2px;min-width:0;white-space:nowrap}
 .sheet[data-v="view"] button.wl:not(.pick):not(.flip):not(.empty):not([data-a="flipm"]){min-width:44px;font-size:18px;line-height:1}
@@ -1099,6 +1118,26 @@ function missionsForDay(day=S.day||today()){
 const SIZES={3:32,4:60,5:100};
 const KEY="wishdesk-v1";
 
+/* Aviso do bolo: chave separada; não altera o save, o backup ou o catálogo. */
+const RECOVERY_INTRO_KEY=KEY+"-recovery-intro-seen";
+let recoveryIntroSeen=false;
+try{recoveryIntroSeen=localStorage.getItem(RECOVERY_INTRO_KEY)==="1"}catch(_){}
+function updateRecoveryIntro(){
+  const cake=$('#stage [data-open="phone"]');if(!cake)return;
+  let badge=cake.querySelector(".recovery-intro-badge");
+  if(!badge){badge=document.createElement("span");badge.className="recovery-intro-badge";badge.textContent="!";badge.setAttribute("aria-hidden","true");cake.appendChild(badge)}
+  badge.hidden=recoveryIntroSeen;
+  cake.setAttribute("aria-label",recoveryIntroSeen?OBJ.phone.name:"bolo: configure a recuperação do seu progresso");
+  if(recoveryIntroSeen)cake.removeAttribute("title");else cake.title="recuperação do progresso";
+}
+function markRecoveryIntroSeen(){
+  if(recoveryIntroSeen)return;
+  recoveryIntroSeen=true;
+  try{localStorage.setItem(RECOVERY_INTRO_KEY,"1")}catch(_){}
+  updateRecoveryIntro();
+}
+
+window.addEventListener("storage",e=>{if(e.key===RECOVERY_INTRO_KEY||e.key===null){recoveryIntroSeen=localStorage.getItem(RECOVERY_INTRO_KEY)==="1";updateRecoveryIntro()}});
 /* ---------- estado ---------- */
 const newPage=()=>({name:"",slots:Array(9).fill(null)});
 // Um único total de quebra-cabeças completos, para todos os tamanhos.
@@ -1248,6 +1287,12 @@ function framedContent(body,html){
   sheet.querySelector(":scope > .shop-title-line")?.remove();
   sheet.querySelector(":scope > .memory-frame-action")?.remove();
   body.innerHTML=html;
+  if(body.id==="body"){
+    const back=sheet.dataset.v==="view",closeBtn=$("#close");
+    closeBtn.textContent=back?"←":"✕";
+    closeBtn.setAttribute("aria-label",back?(ui.from?.v==="binder"?"Voltar ao binder":"Voltar ao baú"):"Fechar");
+    closeBtn.title=closeBtn.getAttribute("aria-label");
+  }
   const title=body.firstElementChild?.matches("h2")?body.firstElementChild:null;
   sheet.classList.toggle("title-on-frame",!!title);
   if(title){
@@ -1280,6 +1325,7 @@ function sheetScroll(){
   return body.parentElement.classList.contains("title-on-frame")?collectionScroll(body):body.parentElement;
 }
 function open(v,o={}){
+  if((v==="phone"&&o.tab==="recovery")||v==="backup")markRecoveryIntroSeen();
   if(scrapAnimationActive)closeScrapAnimation(false);
   if(pendingScrap!==null)finishScrapConfirm(false,false);
   if(shopIndexActive)closeShopIndex(false);
@@ -1655,6 +1701,7 @@ function overlay(){
   const toyAt=(rect,t,name)=>hot(rect,`data-toy="${t}"`,name);
   $("#hots").innerHTML=toyAt([299,118,28,44],"lamp","abajur")
     +Object.entries(OBJ).map(([id,o])=>hot(o.rect,`data-open="${id}"`,o.name)).join("");
+  updateRecoveryIntro();
 }
 function renderDesk(){paintScene()}
 function hearts(el){const f=document.createElement("span");f.className="float";f.textContent="♥";f.style.left=el.offsetLeft+el.offsetWidth/2-8+"px";f.style.top=el.offsetTop+"px";$("#stage").appendChild(f);setTimeout(()=>f.remove(),1000)}
@@ -2441,15 +2488,17 @@ binder:()=>{const one=innerWidth<700,step=one?1:2;let pg=Math.min(ui.p||0,S.albu
  },
 
  view:()=>{const {s,m}=ui,sp=isSPSet(s),k=key(s,m,ui.r,ui.l),n=have(k),next=sp?undefined:nextLevel(ui.l),w=key(s,m,ui.r),highest=highestUnlockedLevel(k),unlocked=sp?!!n:ui.l<=highest;
-  return `<h2>${record(s,m)?.displayMember||MEMBERS[m]} <span class="muted">· ${SETS[s][0]}</span></h2><div class="view-grid"><div class="view-card ${unlocked?"":"miss"}">${card(k,230)}${n>1?`<b class="count">×${n}</b>`:""}</div><div class="view-info">
-  <div><div class="muted">raridade</div><b>${rar(s,m)}</b></div>
+  return `<h2>${esc(record(s,m)?.displayMember||MEMBERS[m])} <span class="muted">· ${SETS[s][0]}</span></h2><div class="view-grid"><div class="view-card ${unlocked?"":"miss"}">${card(k,230)}${n>1?`<b class="count">×${n}</b>`:""}</div><div class="view-info">
   ${n&&(rar(s,m)==="SSR"||rar(s,m)==="UR")?`<div><button data-a="effect" data-k="${k}">${S.effects?.disabled?.[k]?"ativar efeito":"desativar efeito"}</button></div>`:""}
   ${sp?`<div><div class="muted">nível</div><b>X</b></div>${n?`<div><div class="muted">efeito visual</div><div class="row" role="group" aria-label="efeito visual da SP">${Object.entries(SP_FINISHES).map(([fx,name])=>`<button data-a="effectsp" data-k="${fx}" class="${spEffect(k)===fx?"on":""}" aria-pressed="${spEffect(k)===fx}">${name}</button>`).join("")}</div></div>`:"<p class='muted'>Carta secreta dos quebra-cabeças.</p>"}`:`<div><div class="muted">nível (veja como fica)</div><div class="levels">${LEVELS.map(l=>{
      const count=have(key(s,m,ui.r,l)),reached=l<=highest,status=count?count+(count===1?" cópia disponível":" cópias disponíveis"):reached?"nível desbloqueado, sem cópia disponível":"prévia de nível ainda não desbloqueado";
      return `<button data-a="lvl" data-k="${l}" class="${l===ui.l?"on":""}" aria-pressed="${l===ui.l}" title="${esc(status)}" aria-label="Nível ${ROMAN[l]}: ${esc(status)}">${ROMAN[l]}${reached?" ✓":""}</button>`;
    }).join("")}</div>${unlocked&&!n?`<p class="muted level-history-note">Nível já desbloqueado · sem cópia deste nível</p>`:""}</div>`}
-  ${sp?`<p class="muted">SP não pode ser fundida nem desmontada.${n>1?" Cópias adicionais permanecem na coleção.":""}</p>`:`<div class="row">${next?`<button class="main" data-a="fuse" data-k="${k}" ${n<2?"disabled":""}>fundir 2 → nível ${ROMAN[next]}</button>`:""}<button data-a="scrap" data-k="${k}" ${n?"":"disabled"}>desmontar 1 (+${value(k)} <i class="coin"></i>)</button></div>`}
-  </div><div class="view-foot"><button data-a="wish" data-k="${w}" title="wishlist" class="wl ${S.wish.includes(w)?"on":""}" aria-pressed="${S.wish.includes(w)}" aria-label="${S.wish.includes(w)?"Tirar da wishlist":"Pôr na wishlist"}"><span class="wishlist-heart" aria-hidden="true"></span></button><button data-a="back">← voltar</button></div></div>`},
+  <div class="view-actions ${sp?"sp-actions":next?"with-fuse":"without-fuse"}">
+    <button data-a="wish" data-k="${w}" title="wishlist" class="wl ${S.wish.includes(w)?"on":""}" aria-pressed="${S.wish.includes(w)}" aria-label="${S.wish.includes(w)?"Tirar da wishlist":"Pôr na wishlist"}"><span class="wishlist-heart" aria-hidden="true"></span></button>
+  ${sp?`<p class="muted">SP não pode ser fundida nem desmontada.${n>1?" Cópias adicionais permanecem na coleção.":""}</p>`:`${next?`<button class="main" data-a="fuse" data-k="${k}" ${n<2?"disabled":""}>fundir 2 → nível ${ROMAN[next]}</button>`:""}<button data-a="scrap" data-k="${k}" ${n?"":"disabled"}>desmontar 1 (+${value(k)} <i class="coin"></i>)</button>`}
+  </div>
+  </div></div>`},
 
 games:()=>`<h2>jogos</h2><h3>quebra-cabeça</h3><div class="grid puzzle-games">${Object.entries(SIZES).map(([n,c],i)=>{const [cols,rows]=GRIDS[n],a=PUZZLE_ART[boxArt(i)];return `<div class="tile puzzle-game"><div class="pz-box b${i}"><img src="${a.src}" alt="" draggable="false"></div><div class="puzzle-box-label"><b>${cols*rows}</b> <small>peças</small></div><button class="main" data-a="newpz" data-k="${n}"><span>abrir · +${c}</span><i class="coin" aria-hidden="true"></i></button></div>`}).join("")}</div>${S.puzzle?`<p><button data-a="go" data-k="puzzle">continuar o quebra-cabeça começado</button></p>`:""}<p class="muted">Sem limite. Você já montou ${S.done}.</p>
   <div class="row mem-row"><button type="button" class="main" data-a="mem" ${S.daily.mem?"disabled":""}><span>pares do dia</span>${S.daily.mem?"<small>volte amanhã</small>":""}</button></div>`,
@@ -2510,7 +2559,7 @@ function finishScrapConfirm(yes,restoreFocus=true){
 /* Luz estrelar, opção 03 do laboratório. Não concede recompensas:
    só apresenta o desmonte já concluído e salvo, com a carta real. */
 function focusAfterScrap(){
-  if(view==="view")($('#body [data-a="scrap"]:not(:disabled)')||$('#body [data-a="back"]'))?.focus({preventScroll:true});
+  if(view==="view")($('#body [data-a="scrap"]:not(:disabled)')||$('#close'))?.focus({preventScroll:true});
 }
 let scrapStarURL;
 function scrapStar(){
@@ -2808,16 +2857,13 @@ function closeSPReveal(restoreFocus=true){
   $("#ov").inert=false;
   if(restoreFocus&&view==="puzzle")$('#pzscene [data-a="newpz"]')?.focus({preventScroll:true});
 }
-function showSPReveal(k,art,p){
+function showSPReveal(k){
   if(spRevealActive||view!=="puzzle"||!spDiscovered(k))return;
   const stage=$("#sp-reveal-stage"),overlay=$("#sp-reveal");
   const starPos=[[13,28,12,"gold"],[25,16,21,"gold"],[42,10,12,"lilac"],[71,15,18,"gold"],[86,27,13,"blue"],[90,53,23,"gold"],[79,75,13,"gold"],[65,89,17,"lilac"],[37,87,19,"gold"],[19,76,15,"blue"],[12,51,17,"gold"]];
   const stars=starPos.map(([x,y,sz,pal],i)=>spRevealPic(i%3?"star":"spark",pal,"sp-star-point",`--x:${x}%;--y:${y}%;--sz:${sz}px;--d:${280+i*83}ms`)).join("");
-  const [cols,rows]=GRIDS[p.n];
   stage.className="sp-reveal-stage";
-  stage.innerHTML=`<div class="sp-completed-board" aria-hidden="true"><img src="${art.src}" alt="" draggable="false"></div><div class="sp-aura" aria-hidden="true"></div><i class="sp-constellation" aria-hidden="true"></i>${spRevealPic("star","gold","sp-star-core")}${stars}<div class="sp-reveal-card">${card(k)}</div><div class="sp-reveal-particles" aria-hidden="true"></div>`;
-  const complete=stage.querySelector(".sp-completed-board");
-  complete.style.aspectRatio=art.w+"/"+art.h;complete.style.setProperty("--cols",String(cols));complete.style.setProperty("--rows",String(rows));
+  stage.innerHTML=`<div class="sp-aura" aria-hidden="true"></div><i class="sp-constellation" aria-hidden="true"></i>${spRevealPic("star","gold","sp-star-core")}${stars}<div class="sp-reveal-card">${card(k)}</div><div class="sp-reveal-particles" aria-hidden="true"></div>`;
   // Eager image, with the existing photo placeholder if a local asset is missing.
   const img=stage.querySelector(".sp-reveal-card .art img");
   if(img){
@@ -2850,7 +2896,7 @@ function finishPuzzle(p,sp){
     const card_=document.createElement("div");card_.className="pz-done";
     card_.innerHTML=`<span>paisagem completa ♡ +${SIZES[p.n]} <i class="coin"></i></span><div class="row"><button class="main" data-a="newpz" data-k="${p.n}">montar outro</button></div>`;
     scene.appendChild(card_);const acts=$("#pzactions");if(acts)acts.remove();
-    if(sp)showSPReveal(sp,A,p);
+    if(sp)showSPReveal(sp);
   },520);
 }
 /* SP: uma carta ao concluir cada 15 quebra-cabeças, de qualquer tamanho.
@@ -2883,12 +2929,12 @@ function place(id){
 
 /* ---------- início ---------- */
 document.addEventListener("click",e=>{
-  const o=e.target.closest("[data-open]");if(o){newDay();save();return open(o.dataset.open,o.dataset.s?{s:+o.dataset.s}:{})}
+  const o=e.target.closest("[data-open]");if(o){newDay();save();return open(o.dataset.open,o.dataset.open==="phone"&&!recoveryIntroSeen?{tab:"recovery"}:o.dataset.s?{s:+o.dataset.s}:{})}
   const t=e.target.closest("[data-toy]");if(t)return toy(t)
   
   const b=e.target.closest("[data-a]");if(b&&!b.disabled)A[b.dataset.a](b.dataset.k);
 });
-$("#close").onclick=close;
+$("#close").onclick=()=>view==="view"?A.back():close();
 $("#scrap-no").addEventListener("click",()=>finishScrapConfirm(false));
 $("#scrap-yes").addEventListener("click",()=>finishScrapConfirm(true));
 $("#scrap-confirm").addEventListener("cancel",e=>{e.preventDefault();finishScrapConfirm(false);});
@@ -3186,14 +3232,9 @@ body{font-size:var(--tamanho-fonte);font-weight:400}
 .sp-reveal-overlay{position:fixed;inset:0;z-index:42;display:grid;place-items:center;background:#79546878;backdrop-filter:blur(5px);padding:18px;overscroll-behavior:contain}
 .sp-reveal-overlay[hidden]{display:none}
 .sp-reveal-overlay.finished{cursor:var(--wish-pointer,pointer)}
-.sp-reveal-dialog{position:relative;width:min(620px,100%);height:min(518px,calc(100dvh - 55px));min-height:180px;max-height:calc(100vh - 36px);border:16px solid transparent;border-image:var(--renda) 8 round;background:#fffafb;background-clip:padding-box;filter:drop-shadow(0 10px 24px #76556750);outline:none;animation:sp-dialog-in .23s ease-out both}
+.sp-reveal-dialog{position:relative;width:min(620px,100%);height:min(518px,calc(100dvh - 55px));min-height:0;max-height:calc(100vh - 36px);border:0;background:transparent;outline:none;animation:sp-dialog-in .23s ease-out both}
 @keyframes sp-dialog-in{from{opacity:0;transform:scale(.965)}to{opacity:1;transform:scale(1)}}
-.sp-reveal-stage{position:relative;width:100%;height:100%;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#fff9e6 0%,#f4e8f9 50%,#e4d9f1 100%)}
-.sp-completed-board{position:absolute;z-index:1;left:50%;top:50%;width:84%;max-height:75%;transform:translate(-50%,-50%);border:4px solid #fff8fa;border-radius:8px;box-shadow:0 0 0 2px #e6b5ca;image-rendering:pixelated;overflow:hidden;opacity:1;background:#fff9fa}
-.sp-completed-board img{width:100%;height:100%;object-fit:contain;display:block;image-rendering:pixelated}
-.sp-completed-board:after{content:"";position:absolute;inset:0;background-image:linear-gradient(to right,transparent calc(100% - 1px),#ffffff80 calc(100% - 1px)),linear-gradient(to bottom,transparent calc(100% - 1px),#ffffff80 calc(100% - 1px));background-size:calc(100% / var(--cols,5)) calc(100% / var(--rows,4));pointer-events:none}
-.sp-reveal-stage.play .sp-completed-board{animation:sp-board-retire 1s .18s ease-in-out both}
-@keyframes sp-board-retire{0%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:none}50%{opacity:.55;filter:blur(1px) brightness(1.06)}100%{opacity:.10;transform:translate(-50%,-50%) scale(1.13);filter:blur(3px)}}
+.sp-reveal-stage{position:relative;width:100%;height:100%;isolation:isolate;overflow:visible;background:transparent}
 .sp-aura{position:absolute;z-index:2;left:50%;top:50%;width:min(90%,430px);aspect-ratio:1;transform:translate(-50%,-50%) scale(.65);background:radial-gradient(circle,#fffefa 0%,#fff9e6aa 24%,#fbdfeebb 49%,transparent 72%);opacity:0;pointer-events:none}
 .sp-reveal-stage.play .sp-aura{animation:sp-aura-in 1.7s .25s ease-out both}
 @keyframes sp-aura-in{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}55%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}100%{opacity:.85;transform:translate(-50%,-50%) scale(1)}}
@@ -3215,8 +3256,8 @@ body{font-size:var(--tamanho-fonte);font-weight:400}
 .sp-reveal-stage.play .sp-reveal-particle{animation:sp-drift-out .95s var(--d) ease-out both}
 @keyframes sp-drift-out{0%{opacity:0;transform:translate(-50%,-50%) scale(.45)}24%{opacity:.95}72%{opacity:.7}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--r)) scale(.66)}}
 .sp-reveal-stage.done .sp-reveal-card{opacity:1;transform:translate(-50%,-50%)}
-@media(max-width:600px){.sp-reveal-dialog{border-width:12px;height:min(455px,calc(100dvh - 48px))}.sp-reveal-card{width:min(44%,160px,calc((100dvh - 126px)*.59))}}
-@media(prefers-reduced-motion:reduce){.sp-reveal-dialog,.sp-reveal-stage.play *{animation-duration:.01ms!important;animation-delay:0ms!important;transition:none!important}.sp-reveal-stage.play .sp-reveal-card{opacity:1}.sp-reveal-stage .sp-star-core,.sp-reveal-stage .sp-reveal-particle{display:none}.sp-reveal-stage .sp-completed-board{opacity:.1;filter:blur(2px)}}
+@media(max-width:600px){.sp-reveal-dialog{height:min(455px,calc(100dvh - 48px))}.sp-reveal-card{width:min(44%,160px,calc((100dvh - 126px)*.59))}}
+@media(prefers-reduced-motion:reduce){.sp-reveal-dialog,.sp-reveal-stage.play *{animation-duration:.01ms!important;animation-delay:0ms!important;transition:none!important}.sp-reveal-stage.play .sp-reveal-card{opacity:1}.sp-reveal-stage .sp-star-core,.sp-reveal-stage .sp-reveal-particle{display:none}}
 </style>
 
 <style>
@@ -3709,6 +3750,36 @@ syncRotateNotice();
   else landscapeUIMedia.addListener(updateLandscapeInterface);
 })();
 </script>
+<style id="wishful-restored-card-detail">
+/* Detalhe da carta: janela mais compacta, controles alinhados à foto. */
+#ov > .sheet[data-v="view"]{width:min(650px,100%);max-width:650px}
+.sheet[data-v="view"] .view-grid{
+  grid-template-columns:230px minmax(0,1fr);gap:16px 24px;
+  align-items:center;
+}
+.sheet[data-v="view"] .view-info{width:100%;gap:16px;align-self:center}
+.sheet[data-v="view"] .levels{max-width:none;width:100%;margin-top:5px;gap:7px}
+.sheet[data-v="view"] .view-actions{
+  display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:stretch;
+}
+.sheet[data-v="view"] .view-actions > button:not(.pick):not(.flip):not(.empty):not([data-a="flipm"]){
+  min-height:38px;width:100%;min-width:0;
+}
+.sheet[data-v="view"] .view-actions > button.wl:not(.pick):not(.flip):not(.empty):not([data-a="flipm"]){
+  width:40px;min-width:40px;padding:0;display:grid;place-items:center;
+}
+.sheet[data-v="view"] .view-actions.with-fuse > [data-a="scrap"]{grid-column:1/-1}
+.sheet[data-v="view"] .view-actions.sp-actions{align-items:center}
+.sheet[data-v="view"] .view-actions.sp-actions > p{margin:0}
+@media(max-width:600px){
+  .sheet[data-v="view"] .view-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"card" "info";gap:14px}
+  .sheet[data-v="view"] .view-info{max-width:360px;justify-self:center;gap:12px}
+}
+#ov > .sheet[data-v="view"] > #close{font-size:23px;line-height:1}
+.fusion-levels > span[aria-label="para"]{color:#fffafc;text-shadow:0 1px 3px #795468,0 0 2px #795468}
+.fusion-upgrade,.fusion-copy{filter:drop-shadow(0 5px 9px #79546850)}
+.fusion-overlay,.sp-reveal-overlay{-webkit-backdrop-filter:blur(5px);overflow:hidden}
+</style>
 <style id="wishful-landscape-ui">/* Interface horizontal recuperada do laboratório. */
 .landscape-collection-controls{display:contents}
 .landscape-collection-controls > p:first-child{margin-top:0}
@@ -3777,17 +3848,15 @@ syncRotateNotice();
  }
  html .sheet[data-v="view"] .view-grid{
    --detail-card:clamp(90px,calc((100dvh - 101px)/1.5),230px);
-   grid-template-columns:var(--detail-card) minmax(0,1fr);grid-template-rows:auto auto;grid-template-areas:"card info" "card foot";
+   grid-template-columns:var(--detail-card) minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"card info";
    gap:6px clamp(12px,3vw,25px);align-items:center;max-width:610px;margin:0 auto;
    padding:4px 4px 7px;
  }
  html .sheet[data-v="view"] .view-card{width:100%;min-width:0}
  html .sheet[data-v="view"] .view-card > .card{width:100%!important}
  html .sheet[data-v="view"] .view-info{max-width:none;gap:7px}
- html .sheet[data-v="view"] .view-foot{align-self:start;justify-content:flex-start;gap:7px}
  html .sheet[data-v="view"] .view-info > .row{gap:6px}
  html .sheet[data-v="view"] .view-info > .row > button{min-height:34px;padding:5px 6px}
- html .sheet[data-v="view"] .view-foot > button{min-height:34px;padding:5px 10px}
  html #binder-picker-dialog.title-on-frame{width:min(960px,100%)}
  html #binder-picker-dialog .chest-results .cat{grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--compact-card)),1fr))}
  html .landscape-collection-controls .chest-search-wrap{width:100%;min-width:0}
